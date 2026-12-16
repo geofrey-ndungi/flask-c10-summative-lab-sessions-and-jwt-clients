@@ -1,52 +1,138 @@
-# Productivity Notes App for Backend
+# Flask JWT Notes API
 
 ## Description
 
-A secure Flask API backend for a productivity app where users can create, read, update, and delete their personal notes. Implements JWT-based authentication to ensure users can only access their own data. Supports pagination on the notes index endpoint.
+This project is a Flask REST API for a personal notes application. Users can register and log in, then create, read, update, and delete their own notes. The API uses JSON Web Tokens (JWT) to authenticate requests to protected endpoints, and each note is associated with its owner so users cannot access or change other users' notes.
+
+The application uses Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-Bcrypt, Flask-JWT-Extended, and SQLite. Passwords are stored as bcrypt hashes rather than plain text.
+
+## Requirements
+
+- Python 3.12
+- Pipenv
+
+The Python version is specified in the `Pipfile`.
 
 ## Installation
 
-1. Ensure you have Python 3 + and above.
-2. Install pipenv if not already installed: `pip install pipenv`
-3. Clone the repository and navigate to the project directory.
-4. Run `pipenv install` to install dependencies.
-5. Activate the virtual environment: `pipenv shell`  
+1. Clone the repository and enter the project directory:
 
-     OR I SAW THIS 
-     you can write this command to create virtual evnvironment
+   ```bash
+   git clone https://github.com/geofrey-ndungi/flask-c10-summative-lab-sessions-and-jwt-clients.git
+   cd flask-c10-summative-lab-sessions-and-jwt-clients
+   ```
 
-     '''python3 -m venv .venv'''  
+2. Install Pipenv if it is not already installed:
 
-     and this to activate the venv
+   ```bash
+   python3.12 -m pip install --user pipenv
+   ```
 
-     '''source .venv/bin/activate'''
+3. If another Python virtual environment is active, deactivate it. If a `.venv/` from a different Python version already exists in the project, rename it first (for example, `mv .venv .venv-old`). Then create the project environment with Python 3.12 and install the locked dependencies:
 
+   ```bash
+   export PIPENV_IGNORE_VIRTUALENVS=1
+   export PIPENV_VENV_IN_PROJECT=1
+   pipenv --python 3.12
+   pipenv sync
+   pipenv run python --version
+   ```
 
-     
-6. Initialize the database: `flask db init` (if not already done)
-7. Create and apply migrations: `flask db migrate && flask db upgrade`
-8. Seed the database with sample data: `python seed.py`
+   Confirm the final command reports Python 3.12.
 
-## Run Instructions
+4. Apply the existing database migrations:
 
-1. Ensure you are in the pipenv shell.
-2. Run the application: `flask run`
-3. The server will start on `http://127.0.0.1:5000/`
+   ```bash
+   pipenv run flask --app app db upgrade
+   ```
 
-## Endpoints
+   The repository already contains a `migrations/` directory, so `flask db init` is not needed.
 
-### Authentication
-- `POST /signup` - Register a new user. Body: `{ "username": "string", "password": "string" }`
-- `POST /login` - Login and receive JWT token. Body: `{ "username": "string", "password": "string" }`. Returns: `{ "access_token": "jwt_token" }`
-- `GET /me` - to get current user information. Requires JWT token in Authorization header.
+5. (Optional) Add sample users and notes to a fresh database:
 
-### Notes
-- `GET /notes` - Get a list of user's notes.
-- `POST /notes` - Create a new note. Body: `{ "title": "string", "content": "string" }`
-- `GET /notes/<id>` - Get a specific note by ID
-- `PATCH /notes/<id>` - Update a note. Body: `{ "title": "string", "content": "string" }` (partial update)
-- `DELETE /notes/<id>` - Delete a note by the ID
+   ```bash
+   pipenv run python seed.py
+   ```
 
+   The sample accounts use the password `password`. Seeding is for local development; do not use these credentials in a deployed application.
 
+## Running the application
 
+Start the Flask API from the project directory:
 
+```bash
+pipenv run python app.py
+```
+
+The API is available at `http://127.0.0.1:5000`. To stop the development server, press `Ctrl+C`.
+
+## API endpoints
+
+All request and response bodies use JSON. The `/`, `/signup`, and `/login` endpoints are public. The `/me` and `/notes` endpoints require a valid access token.
+
+| Method | Endpoint | Description | Authentication |
+| --- | --- | --- | --- |
+| `GET` | `/` | Welcome message | No |
+| `POST` | `/signup` | Register a user | No |
+| `POST` | `/login` | Authenticate and receive an access token | No |
+| `GET` | `/me` | Get the authenticated user's details | Yes |
+| `GET` | `/notes?page=1&per_page=10` | Get the authenticated user's paginated notes | Yes |
+| `POST` | `/notes` | Create a note | Yes |
+| `GET` | `/notes/<id>` | Get one of the authenticated user's notes | Yes |
+| `PATCH` | `/notes/<id>` | Update one of the authenticated user's notes | Yes |
+| `DELETE` | `/notes/<id>` | Delete one of the authenticated user's notes | Yes |
+
+### Example requests
+
+Register a user:
+
+```http
+POST /signup
+Content-Type: application/json
+
+{
+  "username": "alex",
+  "password": "choose-a-password"
+}
+```
+
+Log in to receive a token:
+
+```http
+POST /login
+Content-Type: application/json
+
+{
+  "username": "alex",
+  "password": "choose-a-password"
+}
+```
+
+Send the returned token when calling a protected endpoint:
+
+```http
+Authorization: Bearer <access-token>
+```
+
+Create a note:
+
+```http
+POST /notes
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "title": "Plan for the week",
+  "content": "Finish the Flask lab."
+}
+```
+
+`PATCH /notes/<id>` accepts either or both of the `title` and `content` fields. The notes list accepts `page` and `per_page` query parameters; the default page size is 10.
+
+## Data model and authorization
+
+- A user has a unique username and a bcrypt-hashed password.
+- A note has an `id`, `title`, `content`, and `user_id` foreign key.
+- Protected requests identify the user from the JWT. Note queries are scoped to that user, so a user cannot read, update, or delete another user's notes.
+
+The configured JWT secret is a development value. Replace it with a strong secret before deployment, and do not commit real credentials.
