@@ -1,0 +1,13 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+
+# Local secrets
+.env
+
+# Local SQLite databases
+instance/*.db
